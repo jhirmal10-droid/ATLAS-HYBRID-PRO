@@ -22,7 +22,7 @@ def analyse(df, higher_bull=None, higher_bear=None, min_score=85, adx_trend=22, 
     dn = r["ema20"] < r["ema50"] and 32 <= r["rsi"] <= 48 and r["adx"] >= adx_trend and r["close"] < r["ema20"]
     if up and higher_bull is not False:
         score = 70 + (10 if r["close"] > r["ema200"] else 0) + (10 if r["plus_di"] > r["minus_di"] else 0) + (10 if r["adx"] >= 25 else 0)
-        engines.append({"Engine":"VWAP/EMA Momentum","Direction":"UP","Score":min(score,85),"Conditions":"EMA alignment, RSI band, ADX, close above EMA20"})
+        engines.append({"Engine":"VWAP/EMA Momentum","Direction":"UP","Score":min(score,100),"Conditions":"EMA alignment, RSI band, ADX, close above EMA20"})
     elif dn and higher_bear is not False:
         score = 70 + (10 if r["close"] < r["ema200"] else 0) + (10 if r["minus_di"] > r["plus_di"] else 0) + (10 if r["adx"] >= 25 else 0)
         engines.append({"Engine":"VWAP/EMA Momentum","Direction":"DOWN","Score":min(score,85),"Conditions":"EMA alignment, RSI band, ADX, close below EMA20"})
