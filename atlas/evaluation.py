@@ -4,6 +4,23 @@ import pandas as pd
 from atlas.backtest import run_backtest
 
 
+def parse_timestamp_series(series):
+    """Parse ISO timestamps or Unix epoch seconds/milliseconds into UTC."""
+    if len(series) == 0:
+        return pd.to_datetime(series, utc=True)
+    numeric = pd.to_numeric(series, errors="coerce")
+    if numeric.notna().all():
+        magnitude = float(numeric.abs().median())
+        if magnitude >= 1e11:
+            unit = "ms"
+        elif magnitude >= 1e9:
+            unit = "s"
+        else:
+            raise ValueError("Numeric timestamps must be Unix seconds or milliseconds.")
+        return pd.to_datetime(numeric, unit=unit, utc=True, errors="coerce")
+    return pd.to_datetime(series, utc=True, errors="coerce")
+
+
 def validate_candles(df, interval_minutes, label="candles"):
     required = {"timestamp", "open", "high", "low", "close"}
     missing = required - set(df.columns)
@@ -12,7 +29,7 @@ def validate_candles(df, interval_minutes, label="candles"):
     out = df.copy()
     if out.empty:
         raise ValueError(f"{label}: no candle rows supplied")
-    out["timestamp"] = pd.to_datetime(out["timestamp"], utc=True, errors="coerce")
+    out["timestamp"] = parse_timestamp_series(out["timestamp"])
     if out["timestamp"].isna().any():
         raise ValueError(f"{label}: invalid timestamps found")
     if out["timestamp"].duplicated().any():
