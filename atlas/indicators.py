@@ -2,7 +2,21 @@ import numpy as np
 import pandas as pd
 
 def _rma(s, n):
-    return s.ewm(alpha=1/n, adjust=False, min_periods=n).mean()
+    """Wilder's smoothed moving average with an SMA seed."""
+    values = pd.to_numeric(s, errors="coerce").to_numpy(dtype=float)
+    output = np.full(len(values), np.nan, dtype=float)
+    valid = np.flatnonzero(np.isfinite(values))
+    if len(valid) < n:
+        return pd.Series(output, index=s.index)
+    seed_positions = valid[:n]
+    last_seed = int(seed_positions[-1])
+    previous = float(np.mean(values[seed_positions]))
+    output[last_seed] = previous
+    for i in range(last_seed + 1, len(values)):
+        if np.isfinite(values[i]):
+            previous = ((n - 1) * previous + values[i]) / n
+        output[i] = previous
+    return pd.Series(output, index=s.index)
 
 def add_indicators(source):
     df = source.copy()
