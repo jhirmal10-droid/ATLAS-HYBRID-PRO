@@ -23,18 +23,22 @@ def analyse(df, higher_bull=None, higher_bear=None, min_score=85, adx_trend=22, 
     engines = []
     # A completed 15-minute trend confirmation is mandatory. None means unavailable,
     # not permission to bypass the higher-timeframe filter.
+    vwap_available = "vwap" in df.columns and math.isfinite(float(r["vwap"]))
+    vwap_up_ok = not vwap_available or r["close"] > r["vwap"]
+    vwap_down_ok = not vwap_available or r["close"] < r["vwap"]
+    momentum_name = "VWAP/EMA Momentum" if vwap_available else "EMA Momentum (VWAP unavailable)"
     up = (r["ema20"] > r["ema50"] and 52 <= r["rsi"] <= 68 and
-          r["adx"] >= adx_trend and r["close"] > r["ema20"])
+          r["adx"] >= adx_trend and r["close"] > r["ema20"] and vwap_up_ok)
     dn = (r["ema20"] < r["ema50"] and 32 <= r["rsi"] <= 48 and
-          r["adx"] >= adx_trend and r["close"] < r["ema20"])
+          r["adx"] >= adx_trend and r["close"] < r["ema20"] and vwap_down_ok)
     if up and higher_bull is True:
         score = 70 + (10 if r["close"] > r["ema200"] else 0) + (10 if r["plus_di"] > r["minus_di"] else 0) + (10 if r["adx"] >= 25 else 0)
-        engines.append({"Engine":"VWAP/EMA Momentum","Direction":"UP","Score":min(score,100),"Conditions":"EMA alignment, RSI band, ADX, close above EMA20, confirmed 15m uptrend"})
+        engines.append({"Engine":momentum_name,"Direction":"UP","Score":min(score,100),"Conditions":"EMA alignment, RSI band, ADX, close above EMA20" + (" and above VWAP" if vwap_available else "") + ", confirmed 15m uptrend"})
     elif dn and higher_bear is True:
         score = 70 + (10 if r["close"] < r["ema200"] else 0) + (10 if r["minus_di"] > r["plus_di"] else 0) + (10 if r["adx"] >= 25 else 0)
-        engines.append({"Engine":"VWAP/EMA Momentum","Direction":"DOWN","Score":min(score,100),"Conditions":"EMA alignment, RSI band, ADX, close below EMA20, confirmed 15m downtrend"})
+        engines.append({"Engine":momentum_name,"Direction":"DOWN","Score":min(score,100),"Conditions":"EMA alignment, RSI band, ADX, close below EMA20" + (" and below VWAP" if vwap_available else "") + ", confirmed 15m downtrend"})
     else:
-        engines.append({"Engine":"VWAP/EMA Momentum","Direction":"NONE","Score":0,"Conditions":"Momentum requirements or completed 15m confirmation not met"})
+        engines.append({"Engine":momentum_name,"Direction":"NONE","Score":0,"Conditions":"Momentum requirements or completed 15m confirmation not met"})
 
     sh, sl = r["prev_swing_high"], r["prev_swing_low"]
     sweep_up = bool(math.isfinite(float(sl)) and r["low"] < sl and r["close"] > sl)
