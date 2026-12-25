@@ -33,3 +33,22 @@ At least 210 five-minute candles are recommended for EMA200 warm-up.
 
 ## Safety
 Analysis only. No automated trading. No broker credentials should be uploaded.
+
+
+## Historical-data evaluation workflow
+
+1. Obtain one instrument's 5-minute and 15-minute OHLC files from the same provider, same instrument, same price side, and same UTC time basis. Do not mix providers or bid/ask sides between timeframes.
+2. Prefer 6–12 months of history initially; more may be needed to reach the minimum 200 completed trades in the untouched final-test period. Each instrument must be evaluated separately.
+3. CSV columns must be `timestamp,open,high,low,close`; optional `volume`. Timestamps are candle OPEN times and must align to 5-minute or 15-minute UTC boundaries.
+4. In the dashboard, upload both files, choose Forex or Fixed Time, set a realistic cost deduction, then select **Run 60 / 20 / 20 evaluation**.
+5. Review data gaps before performance metrics. A gap can be a normal market closure or missing data; investigate it rather than automatically filling candles.
+6. Keep the final 20% untouched. Do not change thresholds based on final-test results and then report the same period as out-of-sample evidence.
+
+### Free data-source notes
+
+- Dukascopy's historical export widget documents bid and ask quotes plus trading volumes. A community open-source downloader for the Dukascopy feed documents CSV downloads at 5-minute and 15-minute intervals. These are third-party market quotes, not Olymptrade's own price feed.
+- HistData offers free CSV historical data but its FAQ says the supplied bars are M1, volume is removed, prices are bid-based, and timestamps use fixed EST without daylight-saving adjustments. It therefore needs careful timezone conversion and resampling before this app can use it.
+
+### Interpretation limits
+
+Forex results from a third-party feed are only a proxy until spreads, commission and execution differences are modelled. Fixed Time results from third-party candles cannot establish Olymptrade profitability: actual Olymptrade settlement quotes, expiry rules and payout history are required. A 200-trade sample is a minimum evidence gate, not a guarantee of statistical significance or future performance.
