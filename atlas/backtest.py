@@ -43,6 +43,14 @@ def _align_higher_timeframe(enriched, higher_timeframe):
         return [None] * len(enriched), [None] * len(enriched)
     if "timestamp" not in enriched or "timestamp" not in higher_timeframe:
         raise ValueError("5m and 15m data both require timestamp columns.")
+    five_times = pd.to_datetime(enriched["timestamp"], utc=True, errors="coerce")
+    fifteen_times = pd.to_datetime(higher_timeframe["timestamp"], utc=True, errors="coerce")
+    if five_times.isna().any() or fifteen_times.isna().any():
+        raise ValueError("5m and 15m timestamps must all be valid.")
+    if five_times.duplicated().any() or fifteen_times.duplicated().any():
+        raise ValueError("Duplicate timestamps are not allowed in 5m or 15m data.")
+    if not five_times.is_monotonic_increasing or not fifteen_times.is_monotonic_increasing:
+        raise ValueError("5m and 15m data must be sorted chronologically.")
     needed = {"ema20", "ema50", "timestamp"}
     if not needed.issubset(higher_timeframe.columns):
         raise ValueError("higher_timeframe must be enriched with EMA20 and EMA50.")
@@ -76,8 +84,10 @@ def run_backtest(enriched, mode="forex", min_score=85, expiry_bars=1,
         raise ValueError("mode must be 'forex' or 'fixed_time'")
     if len(enriched) < 212:
         raise ValueError("At least 212 enriched candles are required.")
-    if expiry_bars < 1:
-        raise ValueError("expiry_bars must be at least 1")
+    if not isinstance(expiry_bars, int) or expiry_bars < 1:
+        raise ValueError("expiry_bars must be a positive integer")
+    if not (0 <= min_score <= 100):
+        raise ValueError("min_score must be between 0 and 100")
     if not (0 < payout <= 1.0):
         raise ValueError("payout must be between 0 and 1")
     if stop_atr <= 0 or target_atr <= 0:
@@ -87,6 +97,15 @@ def run_backtest(enriched, mode="forex", min_score=85, expiry_bars=1,
     missing = required - set(enriched.columns)
     if missing:
         raise ValueError("Missing columns: " + ", ".join(sorted(missing)))
+    for col in ("open", "high", "low", "close", "atr"):
+        if not pd.api.types.is_numeric_dtype(enriched[col]):
+            raise ValueError(f"{col} must be numeric.")
+    if enriched[["open", "high", "low", "close"]].isna().any().any():
+        raise ValueError("OHLC data contains missing values.")
+    if (enriched["high"] < enriched[["open", "close", "low"]].max(axis=1)).any():
+        raise ValueError("Invalid OHLC data: high is below another candle price.")
+    if (enriched["low"] > enriched[["open", "close", "high"]].min(axis=1)).any():
+        raise ValueError("Invalid OHLC data: low is above another candle price.")
 
     higher_bull, higher_bear = _align_higher_timeframe(enriched, higher_timeframe)
     trades = []
@@ -104,6 +123,9 @@ def run_backtest(enriched, mode="forex", min_score=85, expiry_bars=1,
         entry_i = i + 1
         entry = float(enriched.iloc[entry_i]["open"])
         atr = float(enriched.iloc[i]["atr"])
+        if not math.isfinite(entry) or entry <= 0:
+            i += 1
+            continue
         if not math.isfinite(atr) or atr <= 0:
             i += 1
             continue
@@ -128,14 +150,17 @@ def run_backtest(enriched, mode="forex", min_score=85, expiry_bars=1,
             exit_i, exit_price, ret, outcome = None, None, None, "END_OF_DATA"
             for j in range(entry_i, len(enriched)):
                 candle = enriched.iloc[j]
+                candle_open = float(candle["open"])
                 if direction == "UP":
                     hit_stop = float(candle["low"]) <= stop
                     hit_target = float(candle["high"]) >= target
+                    stop_fill = min(stop, candle_open)  # adverse gap through stop
                 else:
                     hit_stop = float(candle["high"]) >= stop
                     hit_target = float(candle["low"]) <= target
+                    stop_fill = max(stop, candle_open)  # adverse gap through stop
                 if hit_stop:  # pessimistic if both levels are touched in the same candle
-                    exit_i, exit_price, ret, outcome = j, stop, -1.0, "STOP"
+                    exit_i, exit_price, ret, outcome = j, stop_fill, (stop_fill-entry if direction == "DOWN" else entry-stop_fill) / risk, "STOP"
                     break
                 if hit_target:
                     exit_i, exit_price, ret, outcome = j, target, target_atr / stop_atr, "TARGET"
