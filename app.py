@@ -41,9 +41,9 @@ def load_csv(file):
         raise ValueError("Volume cannot be negative.")
     return df.reset_index(drop=True)
 
-st.markdown("Upload chronological 5-minute OHLC candles. Required columns: timestamp, open, high, low, close. Timestamps must represent candle OPEN times in a UTC or timezone-aware timestamps. Only completed candles are used, and a fully closed 15-minute candle is mandatory for signal confirmation. Volume is optional.")
+st.markdown("Upload chronological 5-minute OHLC candles. Required columns: timestamp, open, high, low, close. Timestamps must represent candle OPEN times in UTC or include a timezone. Only completed candles are used, and a fully closed 15-minute candle is mandatory for signal confirmation. Volume is optional.")
 f5 = st.file_uploader("5-minute OHLCV CSV", type=["csv"])
-f15 = st.file_uploader("15-minute OHLC CSV (recommended)", type=["csv"])
+f15 = st.file_uploader("15-minute OHLC CSV (required for signals)", type=["csv"])
 if f5:
     try:
         raw5 = load_csv(f5)
