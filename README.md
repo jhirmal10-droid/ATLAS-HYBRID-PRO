@@ -12,9 +12,15 @@ Analysis-only research prototype for 5-minute OHLC candles with optional 15-minu
 - No broker connection, live feed, order placement, or account access.
 
 ## Limitations
-This is a prototype, not a validated profitable strategy. The SMC component is a simplified proxy, not a complete BOS/CHoCH/FVG/order-block state machine. Candidate scores are filters, not probabilities or win-rate estimates. The 15-minute file currently provides EMA trend alignment only. Fixed-time payout modelling, forex spread/slippage modelling, position sizing, and robust walk-forward backtesting are not implemented.
+This is a prototype, not a validated profitable strategy. The SMC component is a simplified proxy, not a complete BOS/CHoCH/FVG/order-block state machine. Candidate scores are filters, not probabilities or win-rate estimates. The 15-minute file currently provides EMA trend alignment only. An initial candle-by-candle backtesting module is now included for Forex (ATR stop/target, results in R) and fixed-time mode (expiry and payout, results in stake units). It is still a research harness: it does not model broker-specific spreads, slippage, gaps, commissions, financing, actual Olymptrade payout history, or 15-minute timestamp alignment. Do not interpret its output as proof of profitability.
 
 Do not use on a live account. Validate calculations, data quality, costs, and platform-specific price differences first.
+
+## Backtesting
+
+The Python API is `run_backtest(enriched_df, mode='forex')` or `run_backtest(enriched_df, mode='fixed_time', expiry_bars=1, payout=0.80)`. Prepare the 5-minute CSV with `add_indicators()` first. Signals are evaluated after candle close and entries use the next candle open. Forex uses 1.2×ATR stop and 1.8×ATR target by default; if stop and target are both touched in one candle, the stop is counted first. Fixed-time results use the entered payout assumption and compare the expiry close with the entry price. Returns are in R for Forex and stake units for fixed-time.
+
+The backtester deliberately runs one position at a time and skips forward to the exit candle. It does not model spreads, slippage, commissions, gaps, financing, or actual platform prices/payouts. Those omissions can materially overstate results. This first version is not a substitute for out-of-sample and forward testing.
 
 ## Run
 Create a Python virtual environment, install requirements.txt, then run:
