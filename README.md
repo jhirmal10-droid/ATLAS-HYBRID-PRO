@@ -46,7 +46,7 @@ Analysis only. No automated trading. No broker credentials should be uploaded.
 
 ### Free data-source notes
 
-- Dukascopy's historical export widget documents bid and ask quotes plus trading volumes. A community open-source downloader for the Dukascopy feed documents CSV downloads at 5-minute and 15-minute intervals. These are third-party market quotes, not Olymptrade's own price feed.
+- The community open-source `dukascopy-node` downloader documents 5-minute and 15-minute CSV candles, UTC timestamps, and bid candles by default; its docs also explain how to request ask candles. The app parses ISO timestamps and Unix epoch seconds/milliseconds. Dukascopy's official historical export widget documents bid and ask quotes plus trading volumes. These are third-party market quotes, not Olymptrade's own price feed.
 - HistData offers free CSV historical data but its FAQ says the supplied bars are M1, volume is removed, prices are bid-based, and timestamps use fixed EST without daylight-saving adjustments. It therefore needs careful timezone conversion and resampling before this app can use it.
 
 ### Interpretation limits
