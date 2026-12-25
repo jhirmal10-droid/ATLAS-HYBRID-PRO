@@ -81,9 +81,9 @@ def evaluate_walk_forward(enriched_5m, enriched_15m, mode="forex",
     Prior rows are retained as warm-up context; only signals in each window
     are counted. Do not tune parameters using validation or final-test results.
     """
-    if higher_timeframe is None or len(higher_timeframe) < 50:
+    if enriched_15m is None or len(enriched_15m) < 50:
         raise ValueError("At least 50 enriched 15-minute candles are required for EMA50 confirmation.")
-    if "timestamp" not in enriched_5m or "timestamp" not in higher_timeframe:
+    if "timestamp" not in enriched_5m or "timestamp" not in enriched_15m:
         raise ValueError("Both timeframes must contain candle OPEN timestamps.")
     windows = chronological_windows(len(enriched_5m))
     results = {}
