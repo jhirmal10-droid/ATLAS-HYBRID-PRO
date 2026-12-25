@@ -28,13 +28,19 @@ def load_csv(file):
     if missing:
         raise ValueError("Missing columns: " + ", ".join(sorted(missing)))
     df["timestamp"] = pd.to_datetime(df["timestamp"], errors="coerce", utc=True)
-    df = df.dropna(subset=["timestamp"]).sort_values("timestamp")
+    if df["timestamp"].isna().any():
+        raise ValueError("Invalid or blank timestamps found. Correct the CSV instead of silently dropping rows.")
+    df = df.sort_values("timestamp")
     if df["timestamp"].duplicated().any():
         raise ValueError("Duplicate candle timestamps found. Use one candle per timestamp.")
     for c in ["open","high","low","close","volume"]:
         if c in df.columns:
             df[c] = pd.to_numeric(df[c], errors="coerce")
-    df = df.dropna(subset=["open","high","low","close"]).reset_index(drop=True)
+    if df[["open","high","low","close"]].isna().any().any():
+        raise ValueError("Missing or non-numeric OHLC values found. Correct the CSV instead of silently dropping rows.")
+    df = df.reset_index(drop=True)
+    if df.empty:
+        raise ValueError("The CSV contains no valid candle rows.")
     if (df[["high","low","open","close"]] <= 0).any().any():
         raise ValueError("OHLC prices must be positive.")
     if df.empty:
