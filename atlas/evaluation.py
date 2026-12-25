@@ -8,6 +8,8 @@ def parse_timestamp_series(series):
     """Parse ISO timestamps or Unix epoch seconds/milliseconds into UTC."""
     if len(series) == 0:
         return pd.to_datetime(series, utc=True)
+    if pd.api.types.is_datetime64_any_dtype(series.dtype):
+        return pd.to_datetime(series, utc=True, errors="coerce")
     numeric = pd.to_numeric(series, errors="coerce")
     if numeric.notna().all():
         magnitude = float(numeric.abs().median())
