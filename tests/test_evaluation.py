@@ -80,3 +80,15 @@ def test_validate_candles_rejects_empty_data():
     df = pd.DataFrame(columns=["timestamp", "open", "high", "low", "close"])
     with pytest.raises(ValueError, match="no candle rows"):
         validate_candles(df, 5, "5m")
+
+
+def test_parse_unix_milliseconds_as_utc():
+    from atlas.evaluation import parse_timestamp_series
+    parsed = parse_timestamp_series(pd.Series([1767225600000]))
+    assert parsed.iloc[0] == pd.Timestamp("2026-01-01 00:00:00", tz="UTC")
+
+
+def test_parse_iso_timestamp_as_utc():
+    from atlas.evaluation import parse_timestamp_series
+    parsed = parse_timestamp_series(pd.Series(["2026-01-01 00:00:00+00:00"]))
+    assert parsed.iloc[0] == pd.Timestamp("2026-01-01 00:00:00", tz="UTC")
