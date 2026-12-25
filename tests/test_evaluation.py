@@ -59,3 +59,18 @@ def test_walk_forward_passes_non_overlapping_signal_windows(monkeypatch):
     result = evaluate_walk_forward(data, pd.DataFrame(), minimum_final_trades=200)
     assert seen == [(210, 599), (600, 799), (800, 999)]
     assert result["results"]["final_test"]["summary"]["sample_sufficient"] is False
+
+
+def test_validate_candles_rejects_misaligned_bar_open():
+    df = pd.DataFrame({
+        "timestamp": pd.to_datetime(["2026-01-01 00:01:00+00:00"]),
+        "open": [1.0], "high": [1.1], "low": [0.9], "close": [1.0],
+    })
+    with pytest.raises(ValueError, match="align"):
+        validate_candles(df, 5, "5m")
+
+
+def test_validate_candles_rejects_empty_data():
+    df = pd.DataFrame(columns=["timestamp", "open", "high", "low", "close"])
+    with pytest.raises(ValueError, match="no candle rows"):
+        validate_candles(df, 5, "5m")
