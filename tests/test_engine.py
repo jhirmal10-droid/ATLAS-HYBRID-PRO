@@ -34,4 +34,4 @@ def test_missing_15m_confirmation_means_wait():
 def test_bullish_15m_confirmation_allows_qualified_momentum_candidate():
     result = analyse(_prepared_frame(), higher_bull=True, higher_bear=False)
     assert result["decision"] == "UP CANDIDATE"
-    assert result["engine"] == "VWAP/EMA Momentum"
+    assert result["engine"] == "EMA Momentum (VWAP unavailable)"
