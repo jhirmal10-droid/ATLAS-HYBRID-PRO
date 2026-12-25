@@ -34,7 +34,7 @@ def load_csv(file):
         raise ValueError("Found candle(s) where high is below low.")
     return df
 
-st.markdown("Upload chronological 5-minute OHLC candles. Required columns: timestamp, open, high, low, close. Volume is optional.")
+st.markdown("Upload chronological 5-minute OHLC candles. Required columns: timestamp, open, high, low, close. Timestamps must represent candle OPEN times in a consistent timezone. A fully closed 15-minute candle is mandatory for signal confirmation. Volume is optional.")
 f5 = st.file_uploader("5-minute OHLCV CSV", type=["csv"])
 f15 = st.file_uploader("15-minute OHLC CSV (recommended)", type=["csv"])
 if f5:
@@ -43,9 +43,23 @@ if f5:
         enriched = add_indicators(raw5)
         bull = bear = None
         if f15:
-            h = add_indicators(load_csv(f15))
-            bull = bool(h.iloc[-1]["ema20"] > h.iloc[-1]["ema50"])
-            bear = bool(h.iloc[-1]["ema20"] < h.iloc[-1]["ema50"])
+            if "timestamp" not in raw5.columns:
+                raise ValueError("A timestamp column is required to align 5-minute and 15-minute candles safely.")
+            raw15 = load_csv(f15)
+            if "timestamp" not in raw15.columns:
+                raise ValueError("The 15-minute CSV must include timestamps.")
+            h = add_indicators(raw15)
+            # CSV timestamps are assumed to be candle OPEN times. Only use a 15m
+            # candle whose close time is at or before the latest 5m candle close.
+            signal_close = raw5.iloc[-1]["timestamp"] + pd.Timedelta(minutes=5)
+            h_closed = h[h["timestamp"] + pd.Timedelta(minutes=15) <= signal_close]
+            if h_closed.empty:
+                raise ValueError("No fully closed 15-minute candle is available for the latest 5-minute signal.")
+            latest15 = h_closed.iloc[-1]
+            if pd.isna(latest15["ema20"]) or pd.isna(latest15["ema50"]):
+                raise ValueError("Not enough 15-minute history to calculate EMA20/EMA50.")
+            bull = bool(latest15["ema20"] > latest15["ema50"])
+            bear = bool(latest15["ema20"] < latest15["ema50"])
         result = analyse(enriched, bull, bear, min_score, adx_trend, adx_range)
         a,b,c,d = st.columns(4)
         a.metric("Last close", f'{enriched.iloc[-1]["close"]:.5f}')
