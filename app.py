@@ -18,21 +18,28 @@ with st.sidebar:
 def load_csv(file):
     df = pd.read_csv(file)
     df.columns = [str(c).strip().lower() for c in df.columns]
-    missing = {"open","high","low","close"} - set(df.columns)
+    missing = {"timestamp","open","high","low","close"} - set(df.columns)
     if missing:
         raise ValueError("Missing columns: " + ", ".join(sorted(missing)))
-    if "timestamp" in df.columns:
-        df["timestamp"] = pd.to_datetime(df["timestamp"], errors="coerce", utc=True)
-        df = df.dropna(subset=["timestamp"]).sort_values("timestamp")
+    df["timestamp"] = pd.to_datetime(df["timestamp"], errors="coerce", utc=True)
+    df = df.dropna(subset=["timestamp"]).sort_values("timestamp")
+    if df["timestamp"].duplicated().any():
+        raise ValueError("Duplicate candle timestamps found. Use one candle per timestamp.")
     for c in ["open","high","low","close","volume"]:
         if c in df.columns:
             df[c] = pd.to_numeric(df[c], errors="coerce")
     df = df.dropna(subset=["open","high","low","close"]).reset_index(drop=True)
     if (df[["high","low","open","close"]] <= 0).any().any():
         raise ValueError("OHLC prices must be positive.")
-    if (df["high"] < df["low"]).any():
-        raise ValueError("Found candle(s) where high is below low.")
-    return df
+    if df.empty:
+        raise ValueError("No valid candle rows remain after parsing.")
+    if (df["high"] < df[["open","close","low"]].max(axis=1)).any():
+        raise ValueError("Invalid OHLC row: high must be at least open, close, and low.")
+    if (df["low"] > df[["open","close","high"]].min(axis=1)).any():
+        raise ValueError("Invalid OHLC row: low must be at most open, close, and high.")
+    if "volume" in df.columns and (df["volume"].dropna() < 0).any():
+        raise ValueError("Volume cannot be negative.")
+    return df.reset_index(drop=True)
 
 st.markdown("Upload chronological 5-minute OHLC candles. Required columns: timestamp, open, high, low, close. Timestamps must represent candle OPEN times in a consistent timezone. A fully closed 15-minute candle is mandatory for signal confirmation. Volume is optional.")
 f5 = st.file_uploader("5-minute OHLCV CSV", type=["csv"])
