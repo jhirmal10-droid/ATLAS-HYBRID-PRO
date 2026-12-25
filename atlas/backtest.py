@@ -34,9 +34,37 @@ def _metrics(returns):
     }
 
 
+def _align_higher_timeframe(enriched, higher_timeframe):
+    """Return 15m trend booleans aligned only after each 15m candle has closed.
+
+    Both timestamp columns must be candle OPEN times and timezone-compatible.
+    """
+    if higher_timeframe is None:
+        return [None] * len(enriched), [None] * len(enriched)
+    if "timestamp" not in enriched or "timestamp" not in higher_timeframe:
+        raise ValueError("5m and 15m data both require timestamp columns.")
+    needed = {"ema20", "ema50", "timestamp"}
+    if not needed.issubset(higher_timeframe.columns):
+        raise ValueError("higher_timeframe must be enriched with EMA20 and EMA50.")
+    left = pd.DataFrame({
+        "_index": range(len(enriched)),
+        "_signal_close": pd.to_datetime(enriched["timestamp"], utc=True) + pd.Timedelta(minutes=5)
+    }).sort_values("_signal_close")
+    right = pd.DataFrame({
+        "_15m_close": pd.to_datetime(higher_timeframe["timestamp"], utc=True) + pd.Timedelta(minutes=15),
+        "_ema20": higher_timeframe["ema20"].to_numpy(),
+        "_ema50": higher_timeframe["ema50"].to_numpy()
+    }).dropna(subset=["_ema20", "_ema50"]).sort_values("_15m_close")
+    aligned = pd.merge_asof(left, right, left_on="_signal_close", right_on="_15m_close",
+                            direction="backward", allow_exact_matches=True).sort_values("_index")
+    bull = (aligned["_ema20"] > aligned["_ema50"]).where(aligned["_ema20"].notna(), None).tolist()
+    bear = (aligned["_ema20"] < aligned["_ema50"]).where(aligned["_ema20"].notna(), None).tolist()
+    return bull, bear
+
+
 def run_backtest(enriched, mode="forex", min_score=85, expiry_bars=1,
                  payout=0.80, stop_atr=1.2, target_atr=1.8,
-                 adx_trend=22, adx_range=18):
+                 adx_trend=22, adx_range=18, higher_timeframe=None):
     """Run a single-position-at-a-time backtest on an enriched 5m DataFrame.
 
     Forex returns are expressed in R multiples (one initial risk unit).
@@ -60,13 +88,14 @@ def run_backtest(enriched, mode="forex", min_score=85, expiry_bars=1,
     if missing:
         raise ValueError("Missing columns: " + ", ".join(sorted(missing)))
 
+    higher_bull, higher_bear = _align_higher_timeframe(enriched, higher_timeframe)
     trades = []
     i = 210
     last_signal_index = len(enriched) - (2 if mode == "forex" else expiry_bars)
     while i <= last_signal_index:
         history = enriched.iloc[:i + 1]
-        result = analyse(history, min_score=min_score,
-                         adx_trend=adx_trend, adx_range=adx_range)
+        result = analyse(history, higher_bull=higher_bull[i], higher_bear=higher_bear[i],
+                         min_score=min_score, adx_trend=adx_trend, adx_range=adx_range)
         direction = result["decision"].split()[0] if result["decision"].endswith("CANDIDATE") else None
         if direction not in {"UP", "DOWN"}:
             i += 1
