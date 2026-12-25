@@ -2,7 +2,7 @@ import streamlit as st
 import pandas as pd
 from atlas.indicators import add_indicators
 from atlas.engine import analyse
-from atlas.evaluation import evaluate_walk_forward, validate_candles
+from atlas.evaluation import evaluate_walk_forward, validate_candles, parse_timestamp_series
 
 st.set_page_config(page_title="ATLAS HYBRID PRO", page_icon="🧭", layout="wide")
 st.title("🧭 ATLAS HYBRID PRO")
@@ -27,7 +27,7 @@ def load_csv(file):
     missing = {"timestamp","open","high","low","close"} - set(df.columns)
     if missing:
         raise ValueError("Missing columns: " + ", ".join(sorted(missing)))
-    df["timestamp"] = pd.to_datetime(df["timestamp"], errors="coerce", utc=True)
+    df["timestamp"] = parse_timestamp_series(df["timestamp"])
     if df["timestamp"].isna().any():
         raise ValueError("Invalid or blank timestamps found. Correct the CSV instead of silently dropping rows.")
     df = df.sort_values("timestamp")
