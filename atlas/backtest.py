@@ -160,7 +160,7 @@ def run_backtest(enriched, mode="forex", min_score=85, expiry_bars=1,
                     hit_target = float(candle["low"]) <= target
                     stop_fill = max(stop, candle_open)  # adverse gap through stop
                 if hit_stop:  # pessimistic if both levels are touched in the same candle
-                    exit_i, exit_price, ret, outcome = j, stop_fill, (stop_fill-entry if direction == "DOWN" else entry-stop_fill) / risk, "STOP"
+                    exit_i, exit_price, ret, outcome = j, stop_fill, (stop_fill-entry if direction == "UP" else entry-stop_fill) / risk, "STOP"
                     break
                 if hit_target:
                     exit_i, exit_price, ret, outcome = j, target, target_atr / stop_atr, "TARGET"
