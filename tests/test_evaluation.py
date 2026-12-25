@@ -55,8 +55,14 @@ def test_walk_forward_passes_non_overlapping_signal_windows(monkeypatch):
                 "trades": pd.DataFrame()}
 
     monkeypatch.setattr(evaluation, "run_backtest", fake_backtest)
-    data = pd.DataFrame({"close": range(1000)})
-    result = evaluate_walk_forward(data, pd.DataFrame(), minimum_final_trades=200)
+    data = pd.DataFrame({
+        "close": range(1000),
+        "timestamp": pd.date_range("2026-01-01", periods=1000, freq="5min", tz="UTC")
+    })
+    higher = pd.DataFrame({
+        "timestamp": pd.date_range("2026-01-01", periods=334, freq="15min", tz="UTC")
+    })
+    result = evaluate_walk_forward(data, higher, minimum_final_trades=200)
     assert seen == [(210, 599), (600, 799), (800, 999)]
     assert result["results"]["final_test"]["summary"]["sample_sufficient"] is False
 
