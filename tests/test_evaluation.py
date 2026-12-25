@@ -1,0 +1,61 @@
+import pandas as pd
+import pytest
+from atlas.evaluation import chronological_windows, validate_candles, evaluate_walk_forward
+
+
+def test_chronological_windows_are_sequential_and_non_overlapping():
+    windows = chronological_windows(1000)
+    assert windows["development"] == (210, 599)
+    assert windows["validation"] == (600, 799)
+    assert windows["final_test"] == (800, 999)
+
+
+def test_chronological_windows_reject_short_history():
+    with pytest.raises(ValueError):
+        chronological_windows(499)
+
+
+def test_validate_candles_reports_gaps_without_rejecting_session_breaks():
+    df = pd.DataFrame({
+        "timestamp": pd.to_datetime([
+            "2026-01-01 00:00:00+00:00",
+            "2026-01-01 00:05:00+00:00",
+            "2026-01-01 00:20:00+00:00",
+        ]),
+        "open": [1.0, 1.1, 1.2],
+        "high": [1.1, 1.2, 1.3],
+        "low": [0.9, 1.0, 1.1],
+        "close": [1.05, 1.15, 1.25],
+    })
+    report, clean = validate_candles(df, 5, "5m")
+    assert len(clean) == 3
+    assert report["large_gaps"] == 1
+    assert report["largest_gap_bars"] == 3.0
+
+
+def test_validate_candles_rejects_duplicate_timestamps():
+    df = pd.DataFrame({
+        "timestamp": pd.to_datetime(["2026-01-01", "2026-01-01"]),
+        "open": [1.0, 1.0], "high": [1.1, 1.1],
+        "low": [0.9, 0.9], "close": [1.0, 1.0],
+    })
+    with pytest.raises(ValueError):
+        validate_candles(df, 5, "5m")
+
+
+def test_walk_forward_passes_non_overlapping_signal_windows(monkeypatch):
+    import atlas.evaluation as evaluation
+
+    seen = []
+    def fake_backtest(data, **kwargs):
+        seen.append((kwargs["signal_start_index"], kwargs["signal_end_index"]))
+        return {"summary": {"trades": 0, "win_rate_pct": 0.0,
+                            "net_return_units": 0.0, "expectancy_units": 0.0,
+                            "profit_factor": None, "max_drawdown_units": 0.0},
+                "trades": pd.DataFrame()}
+
+    monkeypatch.setattr(evaluation, "run_backtest", fake_backtest)
+    data = pd.DataFrame({"close": range(1000)})
+    result = evaluate_walk_forward(data, pd.DataFrame(), minimum_final_trades=200)
+    assert seen == [(210, 599), (600, 799), (800, 999)]
+    assert result["results"]["final_test"]["summary"]["sample_sufficient"] is False
