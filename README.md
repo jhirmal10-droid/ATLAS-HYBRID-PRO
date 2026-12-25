@@ -4,7 +4,7 @@ Analysis-only research prototype for 5-minute OHLC candles with mandatory, corre
 
 ## Features
 - CSV upload for OHLCV data.
-- EMA 20/50/200, RSI 14, ADX 14, ATR 14, Bollinger Bands 20/2.
+- EMA 20/50/200, Wilder-smoothed RSI 14, ADX 14 and ATR 14, Bollinger Bands 20/2.
 - VWAP when volume is present.
 - Simplified confirmed-swing sweep/structure proxy.
 - Range reversal conditions.
@@ -12,7 +12,7 @@ Analysis-only research prototype for 5-minute OHLC candles with mandatory, corre
 - No broker connection, live feed, order placement, or account access.
 
 ## Limitations
-This is a prototype, not a validated profitable strategy. The SMC component is a simplified proxy, not a complete BOS/CHoCH/FVG/order-block state machine. Candidate scores are filters, not probabilities or win-rate estimates. The 15-minute file provides EMA20/EMA50 trend alignment only and is mandatory for candidates. Timestamps are assumed to be candle OPEN times; a 15-minute candle is usable only after its close time. Historical backtests can accept an enriched 15-minute DataFrame via `higher_timeframe=` and align it without look-ahead. An initial candle-by-candle backtesting module is now included for Forex (ATR stop/target, results in R) and fixed-time mode (expiry and payout, results in stake units). It is still a research harness: it does not model broker-specific spreads, slippage, gaps, commissions, financing, actual Olymptrade payout history, or 15-minute timestamp alignment. Do not interpret its output as proof of profitability.
+This is a prototype, not a validated profitable strategy. The SMC component is a simplified proxy, not a complete BOS/CHoCH/FVG/order-block state machine. Candidate scores are filters, not probabilities or win-rate estimates. The 15-minute file provides EMA20/EMA50 trend alignment only and is mandatory for candidates. VWAP is used as a momentum filter only when usable volume data is supplied. Timestamps are assumed to be candle OPEN times; a 15-minute candle is usable only after its close time. Historical backtests can accept an enriched 15-minute DataFrame via `higher_timeframe=` and align it without look-ahead. An initial candle-by-candle backtesting module is now included for Forex (ATR stop/target, results in R) and fixed-time mode (expiry and payout, results in stake units). It is still a research harness: it does not model broker-specific spreads, slippage, gaps, commissions, financing, actual Olymptrade payout history, or 15-minute timestamp alignment. Do not interpret its output as proof of profitability.
 
 Do not use on a live account. Validate calculations, data quality, costs, and platform-specific price differences first.
 
