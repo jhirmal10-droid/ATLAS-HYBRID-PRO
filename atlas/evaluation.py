@@ -19,9 +19,12 @@ def validate_candles(df, interval_minutes, label="candles"):
         raise ValueError(f"{label}: duplicate timestamps found")
     if not out["timestamp"].is_monotonic_increasing:
         raise ValueError(f"{label}: timestamps must be sorted ascending")
-    if ((out["timestamp"].dt.minute % interval_minutes) != 0).any() or
-       (out["timestamp"].dt.second != 0).any() or
-       (out["timestamp"].dt.microsecond != 0).any():
+    misaligned = (
+        ((out["timestamp"].dt.minute % interval_minutes) != 0).any()
+        or (out["timestamp"].dt.second != 0).any()
+        or (out["timestamp"].dt.microsecond != 0).any()
+    )
+    if misaligned:
         raise ValueError(f"{label}: candle OPEN timestamps must align to {interval_minutes}-minute boundaries")
     for col in ("open", "high", "low", "close"):
         out[col] = pd.to_numeric(out[col], errors="coerce")
