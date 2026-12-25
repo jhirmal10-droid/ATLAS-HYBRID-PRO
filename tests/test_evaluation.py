@@ -92,3 +92,10 @@ def test_parse_iso_timestamp_as_utc():
     from atlas.evaluation import parse_timestamp_series
     parsed = parse_timestamp_series(pd.Series(["2026-01-01 00:00:00+00:00"]))
     assert parsed.iloc[0] == pd.Timestamp("2026-01-01 00:00:00", tz="UTC")
+
+
+def test_parse_existing_utc_datetime_without_reinterpreting_nanoseconds():
+    from atlas.evaluation import parse_timestamp_series
+    original = pd.Series(pd.date_range("2026-01-01", periods=2, freq="5min", tz="UTC"))
+    parsed = parse_timestamp_series(original)
+    assert parsed.equals(original)
