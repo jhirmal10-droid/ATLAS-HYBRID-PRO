@@ -1,6 +1,6 @@
 # ATLAS HYBRID PRO
 
-Analysis-only research prototype for 5-minute OHLC candles with optional 15-minute trend context.
+Analysis-only research prototype for 5-minute OHLC candles with mandatory, correctly time-aligned 15-minute trend confirmation.
 
 ## Features
 - CSV upload for OHLCV data.
@@ -12,7 +12,7 @@ Analysis-only research prototype for 5-minute OHLC candles with optional 15-minu
 - No broker connection, live feed, order placement, or account access.
 
 ## Limitations
-This is a prototype, not a validated profitable strategy. The SMC component is a simplified proxy, not a complete BOS/CHoCH/FVG/order-block state machine. Candidate scores are filters, not probabilities or win-rate estimates. The 15-minute file currently provides EMA trend alignment only. An initial candle-by-candle backtesting module is now included for Forex (ATR stop/target, results in R) and fixed-time mode (expiry and payout, results in stake units). It is still a research harness: it does not model broker-specific spreads, slippage, gaps, commissions, financing, actual Olymptrade payout history, or 15-minute timestamp alignment. Do not interpret its output as proof of profitability.
+This is a prototype, not a validated profitable strategy. The SMC component is a simplified proxy, not a complete BOS/CHoCH/FVG/order-block state machine. Candidate scores are filters, not probabilities or win-rate estimates. The 15-minute file provides EMA20/EMA50 trend alignment only and is mandatory for candidates. Timestamps are assumed to be candle OPEN times; a 15-minute candle is usable only after its close time. Historical backtests can accept an enriched 15-minute DataFrame via `higher_timeframe=` and align it without look-ahead. An initial candle-by-candle backtesting module is now included for Forex (ATR stop/target, results in R) and fixed-time mode (expiry and payout, results in stake units). It is still a research harness: it does not model broker-specific spreads, slippage, gaps, commissions, financing, actual Olymptrade payout history, or 15-minute timestamp alignment. Do not interpret its output as proof of profitability.
 
 Do not use on a live account. Validate calculations, data quality, costs, and platform-specific price differences first.
 
@@ -27,7 +27,7 @@ Create a Python virtual environment, install requirements.txt, then run:
 streamlit run app.py
 
 ## CSV format
-Required columns: timestamp, open, high, low, close. Optional: volume.
+Required columns: timestamp, open, high, low, close. Timestamps must be unique candle OPEN times in a consistent timezone. Optional: volume.
 Use chronological candles, consistent timezone, and one instrument per file.
 At least 210 five-minute candles are recommended for EMA200 warm-up.
 
