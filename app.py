@@ -2,6 +2,7 @@ import streamlit as st
 import pandas as pd
 from atlas.indicators import add_indicators
 from atlas.engine import analyse
+from atlas.evaluation import evaluate_walk_forward, validate_candles
 
 st.set_page_config(page_title="ATLAS HYBRID PRO", page_icon="🧭", layout="wide")
 st.title("🧭 ATLAS HYBRID PRO")
@@ -13,6 +14,11 @@ with st.sidebar:
     min_score = st.slider("Minimum candidate score", 70, 100, 85)
     adx_trend = st.number_input("Trend ADX threshold", 15.0, 40.0, 22.0, 0.5)
     adx_range = st.number_input("Range ADX threshold", 5.0, 25.0, 18.0, 0.5)
+    backtest_mode = st.selectbox("Backtest mode", ["forex", "fixed_time"])
+    expiry_bars = st.number_input("Fixed-time expiry (5m bars)", 1, 12, 1)
+    payout = st.slider("Fixed-time net payout assumption", 0.10, 1.00, 0.80, 0.05)
+    cost_units = st.number_input("Estimated cost per trade (R / stake units)", 0.0, 5.0, 0.0, 0.01)
+    st.caption("Costs are deducted in result units: R for Forex, stake units for Fixed Time. Do not leave at zero if real costs apply.")
     st.caption("Initial parameters only; not optimized or validated.")
 
 def load_csv(file):
@@ -54,6 +60,8 @@ if f5:
             raise ValueError("No fully closed 5-minute candles are available in this file.")
         enriched = add_indicators(raw5)
         bull = bear = None
+        raw15 = None
+        h = None
         if f15:
             if "timestamp" not in raw5.columns:
                 raise ValueError("A timestamp column is required to align 5-minute and 15-minute candles safely.")
@@ -86,6 +94,53 @@ if f5:
         st.subheader("Recent candles and indicators")
         st.dataframe(enriched[cols].tail(30), use_container_width=True, hide_index=True)
         st.download_button("Download analysed CSV", enriched.to_csv(index=False), "atlas_analysis.csv", "text/csv")
+
+        st.divider()
+        st.subheader("Chronological historical evaluation")
+        st.write("The dataset is divided in time order: 60% development, 20% validation, 20% untouched final test. Earlier candles are retained only to warm up indicators; trades are counted only inside each period.")
+        if st.button("Run 60 / 20 / 20 evaluation", type="primary"):
+            if h is None:
+                st.error("Upload the 15-minute CSV. Completed 15-minute confirmation is mandatory.")
+            elif len(enriched) < 500:
+                st.error("At least 500 five-minute candles are required for this evaluation.")
+            else:
+                try:
+                    report5, clean5 = validate_candles(raw5, 5, "5-minute data")
+                    report15, clean15 = validate_candles(raw15, 15, "15-minute data")
+                    st.write("5-minute data quality", report5)
+                    st.write("15-minute data quality", report15)
+                    if report5["large_gaps"] or report15["large_gaps"]:
+                        st.warning("Data gaps were found. Check market sessions, weekends, and missing candles before trusting results.")
+                    # Recalculate indicators from validated, chronological source data.
+                    eval5 = add_indicators(clean5)
+                    eval15 = add_indicators(clean15)
+                    evaluation = evaluate_walk_forward(
+                        eval5, eval15, mode=backtest_mode, min_score=min_score,
+                        expiry_bars=int(expiry_bars), payout=payout,
+                        adx_trend=adx_trend, adx_range=adx_range,
+                        cost_units=cost_units, minimum_final_trades=200
+                    )
+                    for period in ("development", "validation", "final_test"):
+                        st.markdown(f"**{period.replace('_', ' ').title()}**")
+                        summary = evaluation["results"][period]["summary"]
+                        st.dataframe(pd.DataFrame([summary]), use_container_width=True, hide_index=True)
+                    final_summary = evaluation["results"]["final_test"]["summary"]
+                    if final_summary["sample_sufficient"]:
+                        st.success("Final test has at least 200 trades. Review expectancy, profit factor, drawdown and data costs before drawing conclusions.")
+                    else:
+                        st.warning(f"Final test has {final_summary['trades']} trades; at least 200 are required for the project's minimum sample-size gate. Treat the result as inconclusive.")
+                    for period in ("development", "validation", "final_test"):
+                        trades = evaluation["results"][period]["trades"]
+                        if not trades.empty:
+                            st.download_button(
+                                f"Download {period.replace('_', ' ')} trades",
+                                trades.to_csv(index=False),
+                                f"atlas_{period}_trades.csv",
+                                "text/csv"
+                            )
+                    st.caption(evaluation["interpretation"])
+                except Exception as backtest_error:
+                    st.error(f"Historical evaluation failed: {backtest_error}")
     except Exception as exc:
         st.error(f"Could not analyse this file: {exc}")
 else:
