@@ -110,7 +110,8 @@ def run_backtest(enriched, mode="forex", min_score=85, expiry_bars=1,
     higher_bull, higher_bear = _align_higher_timeframe(enriched, higher_timeframe)
     trades = []
     i = 210
-    last_signal_index = len(enriched) - (2 if mode == "forex" else expiry_bars)
+    # A signal on i enters at i+1; fixed-time expiry exits at i+expiry_bars.
+    last_signal_index = len(enriched) - 2 if mode == "forex" else len(enriched) - expiry_bars - 1
     while i <= last_signal_index:
         history = enriched.iloc[:i + 1]
         result = analyse(history, higher_bull=higher_bull[i], higher_bear=higher_bear[i],
