@@ -27,7 +27,7 @@ Create a Python virtual environment, install requirements.txt, then run:
 streamlit run app.py
 
 ## CSV format
-Required columns: timestamp, open, high, low, close. Timestamps must be unique candle OPEN times in a consistent timezone. Optional: volume.
+Required columns: timestamp, open, high, low, close. Timestamps must be unique candle OPEN times in UTC or timezone-aware format. Optional: volume.
 Use chronological candles, consistent timezone, and one instrument per file.
 At least 210 five-minute candles are recommended for EMA200 warm-up.
 
