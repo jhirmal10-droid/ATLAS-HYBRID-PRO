@@ -62,15 +62,78 @@ def validate_candles(df, interval_minutes, label="candles"):
         if (out["volume"].dropna() < 0).any():
             raise ValueError(f"{label}: negative volume found")
     gaps = out["timestamp"].diff().dt.total_seconds().div(interval_minutes * 60)
-    large_gaps = gaps[gaps > 1.5].dropna()
+    gap_positions = gaps[gaps > 1.5].index
+    gap_events = []
+    for position in gap_positions:
+        previous = out.loc[position - 1, "timestamp"]
+        following = out.loc[position, "timestamp"]
+        elapsed_minutes = (following - previous).total_seconds() / 60
+        interval_bars = elapsed_minutes / interval_minutes
+        # Conservative Dukascopy-style weekend heuristic. It only labels a
+        # Friday-evening to Sunday-evening/Monday-early gap as a candidate;
+        # it does not silently forgive other gaps or assert a broker calendar.
+        weekend_candidate = (
+            previous.weekday() == 4
+            and (previous.hour * 60 + previous.minute) >= 19 * 60
+            and (
+                (following.weekday() == 6
+                 and (following.hour * 60 + following.minute) >= 19 * 60)
+                or
+                (following.weekday() == 0
+                 and (following.hour * 60 + following.minute) <= 2 * 60)
+            )
+        )
+        classification = (
+            "weekend_closure_candidate" if weekend_candidate
+            else "unclassified_gap"
+        )
+        gap_events.append({
+            "previous_candle_utc": previous.isoformat(),
+            "next_candle_utc": following.isoformat(),
+            "elapsed_minutes": round(elapsed_minutes, 2),
+            "interval_bars": round(interval_bars, 2),
+            "missing_bars": max(int(round(interval_bars)) - 1, 0),
+            "classification": classification,
+        })
+    weekend_gaps = sum(g["classification"] == "weekend_closure_candidate" for g in gap_events)
+    unclassified_gaps = len(gap_events) - weekend_gaps
     return {
         "rows": len(out),
         "start_utc": out["timestamp"].iloc[0].isoformat() if len(out) else None,
         "end_utc": out["timestamp"].iloc[-1].isoformat() if len(out) else None,
-        "large_gaps": int(len(large_gaps)),
-        "largest_gap_bars": round(float(large_gaps.max()), 2) if len(large_gaps) else 0.0,
-        "note": "Session/weekend gaps are reported, not automatically treated as corrupt data."
+        "large_gaps": len(gap_events),
+        "weekend_gap_candidates": weekend_gaps,
+        "unclassified_gaps": unclassified_gaps,
+        "largest_gap_bars": round(float(gaps[gaps > 1.5].max()), 2) if len(gap_events) else 0.0,
+        "gap_events": gap_events,
+        "note": (
+            "Weekend labels are conservative candidates, not proof of an official "
+            "market closure. Unclassified gaps require provider/session review. "
+            "No missing candles are fabricated or filled."
+        )
     }, out
+
+
+def validate_timeframe_alignment(df5, df15):
+    """Check whether M5 and M15 candle OPEN timestamps share the same UTC grid."""
+    ts5 = pd.to_datetime(df5["timestamp"], utc=True)
+    ts15 = pd.to_datetime(df15["timestamp"], utc=True)
+    set5 = set(ts5)
+    set15 = set(ts15)
+    m15_opens_missing_from_m5 = sum(timestamp not in set5 for timestamp in ts15)
+    parent_starts = ts5.dt.floor("15min")
+    in_shared_span = (parent_starts >= ts15.min()) & (parent_starts <= ts15.max())
+    unique_parents = set(parent_starts[in_shared_span])
+    m5_parent_starts_missing_from_m15 = sum(timestamp not in set15 for timestamp in unique_parents)
+    return {
+        "m15_open_timestamps_missing_from_m5": int(m15_opens_missing_from_m5),
+        "m5_15m_parent_starts_missing_from_m15": int(m5_parent_starts_missing_from_m15),
+        "aligned": m15_opens_missing_from_m5 == 0 and m5_parent_starts_missing_from_m15 == 0,
+        "note": (
+            "Checks candle OPEN timestamp compatibility over the shared history. "
+            "It does not prove price-feed equivalence or validate broker execution."
+        )
+    }
 
 
 def chronological_windows(n_rows, development=0.60, validation=0.20):
