@@ -2,7 +2,10 @@ import streamlit as st
 import pandas as pd
 from atlas.indicators import add_indicators
 from atlas.engine import analyse
-from atlas.evaluation import evaluate_walk_forward, validate_candles, parse_timestamp_series
+from atlas.evaluation import (
+    evaluate_walk_forward, validate_candles, parse_timestamp_series,
+    validate_timeframe_alignment,
+)
 
 st.set_page_config(page_title="ATLAS HYBRID PRO", page_icon="🧭", layout="wide")
 st.title("🧭 ATLAS HYBRID PRO")
@@ -115,8 +118,28 @@ if f5:
                     report15, clean15 = validate_candles(raw15, 15, "15-minute data")
                     st.write("5-minute data quality", report5)
                     st.write("15-minute data quality", report15)
-                    if report5["large_gaps"] or report15["large_gaps"]:
-                        st.warning("Data gaps were found. Check market sessions, weekends, and missing candles before trusting results.")
+                    alignment = validate_timeframe_alignment(clean5, clean15)
+                    st.write("M5 / M15 timestamp alignment", alignment)
+                    unclassified_total = report5["unclassified_gaps"] + report15["unclassified_gaps"]
+                    weekend_total = report5["weekend_gap_candidates"] + report15["weekend_gap_candidates"]
+                    if unclassified_total:
+                        st.warning(
+                            f"{unclassified_total} large gaps remain unclassified across M5/M15. "
+                            "Review their timestamps against the data provider's trading calendar "
+                            "before trusting performance results."
+                        )
+                    elif weekend_total:
+                        st.info(
+                            f"{weekend_total} large gaps match the conservative weekend-closure "
+                            "pattern. These are candidates, not verified broker-calendar closures."
+                        )
+                    else:
+                        st.success("No large timestamp gaps were detected.")
+                    if not alignment["aligned"]:
+                        st.warning(
+                            "M5/M15 candle OPEN timestamps do not fully align over their shared "
+                            "history. Investigate provider/timezone differences and missing bars."
+                        )
                     # Recalculate indicators from validated, chronological source data.
                     eval5 = add_indicators(clean5)
                     eval15 = add_indicators(clean15)
