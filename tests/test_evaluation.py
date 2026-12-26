@@ -99,3 +99,75 @@ def test_parse_existing_utc_datetime_without_reinterpreting_nanoseconds():
     original = pd.Series(pd.date_range("2026-01-01", periods=2, freq="5min", tz="UTC"))
     parsed = parse_timestamp_series(original)
     assert parsed.equals(original)
+
+
+def test_validate_candles_classifies_friday_to_sunday_gap_as_weekend_candidate():
+    df = pd.DataFrame({
+        "timestamp": pd.to_datetime([
+            "2026-01-02 20:55:00+00:00",
+            "2026-01-04 21:00:00+00:00",
+        ]),
+        "open": [1.0, 1.1], "high": [1.1, 1.2],
+        "low": [0.9, 1.0], "close": [1.05, 1.15],
+    })
+    report, clean = validate_candles(df, 5, "5m")
+    assert len(clean) == 2
+    assert report["large_gaps"] == 1
+    assert report["weekend_gap_candidates"] == 1
+    assert report["unclassified_gaps"] == 0
+    assert report["gap_events"][0]["classification"] == "weekend_closure_candidate"
+
+
+def test_validate_candles_keeps_weekday_gap_unclassified():
+    df = pd.DataFrame({
+        "timestamp": pd.to_datetime([
+            "2026-01-05 10:00:00+00:00",
+            "2026-01-05 10:20:00+00:00",
+        ]),
+        "open": [1.0, 1.1], "high": [1.1, 1.2],
+        "low": [0.9, 1.0], "close": [1.05, 1.15],
+    })
+    report, _ = validate_candles(df, 5, "5m")
+    assert report["weekend_gap_candidates"] == 0
+    assert report["unclassified_gaps"] == 1
+    assert report["gap_events"][0]["missing_bars"] == 3
+
+
+def test_validate_timeframe_alignment_detects_missing_m15_parent():
+    from atlas.evaluation import validate_timeframe_alignment
+    m5 = pd.DataFrame({
+        "timestamp": pd.to_datetime([
+            "2026-01-05 10:00:00+00:00",
+            "2026-01-05 10:05:00+00:00",
+            "2026-01-05 10:10:00+00:00",
+            "2026-01-05 10:15:00+00:00",
+        ])
+    })
+    m15 = pd.DataFrame({
+        "timestamp": pd.to_datetime([
+            "2026-01-05 10:00:00+00:00",
+            "2026-01-05 10:15:00+00:00",
+        ])
+    })
+    result = validate_timeframe_alignment(m5, m15)
+    assert result["aligned"] is True
+
+
+def test_validate_timeframe_alignment_flags_missing_m15_parent():
+    from atlas.evaluation import validate_timeframe_alignment
+    m5 = pd.DataFrame({
+        "timestamp": pd.to_datetime([
+            "2026-01-05 10:00:00+00:00",
+            "2026-01-05 10:05:00+00:00",
+            "2026-01-05 10:10:00+00:00",
+            "2026-01-05 10:15:00+00:00",
+        ])
+    })
+    m15 = pd.DataFrame({
+        "timestamp": pd.to_datetime([
+            "2026-01-05 10:00:00+00:00",
+        ])
+    })
+    result = validate_timeframe_alignment(m5, m15)
+    assert result["aligned"] is False
+    assert result["m5_15m_parent_starts_missing_from_m15"] == 0
