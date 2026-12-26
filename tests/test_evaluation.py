@@ -174,4 +174,4 @@ def test_validate_timeframe_alignment_flags_missing_m15_parent():
     })
     result = validate_timeframe_alignment(m5, m15)
     assert result["aligned"] is False
-    assert result["m5_15m_parent_starts_missing_from_m15"] == 0
+    assert result["m5_15m_parent_starts_missing_from_m15"] == 1
