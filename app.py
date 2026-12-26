@@ -116,8 +116,20 @@ if f5:
                 try:
                     report5, clean5 = validate_candles(raw5, 5, "5-minute data")
                     report15, clean15 = validate_candles(raw15, 15, "15-minute data")
-                    st.write("5-minute data quality", report5)
-                    st.write("15-minute data quality", report15)
+                    st.write(
+                        "5-minute data quality",
+                        {key: value for key, value in report5.items() if key != "gap_events"}
+                    )
+                    st.write(
+                        "15-minute data quality",
+                        {key: value for key, value in report15.items() if key != "gap_events"}
+                    )
+                    if report5["gap_events"]:
+                        st.caption("5-minute large-gap details (UTC)")
+                        st.dataframe(pd.DataFrame(report5["gap_events"]), use_container_width=True, hide_index=True)
+                    if report15["gap_events"]:
+                        st.caption("15-minute large-gap details (UTC)")
+                        st.dataframe(pd.DataFrame(report15["gap_events"]), use_container_width=True, hide_index=True)
                     alignment = validate_timeframe_alignment(clean5, clean15)
                     st.write("M5 / M15 timestamp alignment", alignment)
                     unclassified_total = report5["unclassified_gaps"] + report15["unclassified_gaps"]
