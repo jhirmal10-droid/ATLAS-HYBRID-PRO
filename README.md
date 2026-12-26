@@ -52,3 +52,10 @@ Analysis only. No automated trading. No broker credentials should be uploaded.
 ### Interpretation limits
 
 Forex results from a third-party feed are only a proxy until spreads, commission and execution differences are modelled. Fixed Time results from third-party candles cannot establish Olymptrade profitability: actual Olymptrade settlement quotes, expiry rules and payout history are required. A 200-trade sample is a minimum evidence gate, not a guarantee of statistical significance or future performance.
+
+
+## Session-aware data validation
+
+The dashboard now reports every large timestamp gap with its previous/next candle time, elapsed minutes, estimated missing bars, and classification. A deliberately conservative heuristic labels only Friday-evening to Sunday-evening / early-Monday gaps as **weekend-closure candidates**. It does not assume every weekend-overlapping gap is valid, and it does not automatically forgive weekday gaps. Confirm candidates against the actual data provider's historical trading calendar, including daylight-saving changes and holidays.
+
+The dashboard also checks M5/M15 candle OPEN timestamp compatibility over their shared history. This is a timestamp-grid check only; it cannot prove identical price feeds, complete bars, or broker execution conditions. Missing candles are never synthesized or forward-filled. Any unclassified gap or timeframe misalignment should be investigated before treating backtest results as reliable.
